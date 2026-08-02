@@ -788,6 +788,11 @@ export const zh: Translations = {
       takenBy: '此快捷键已被其他应用占用，请换一个。',
       invalidShortcut: '不是有效的快捷键。请至少包含一个修饰键。'
     },
+    tray: {
+      closeToTrayTitle: '关闭时最小化到托盘',
+      closeToTrayDesc:
+        '点击窗口右上角的关闭按钮时不退出 Hermes，而是在后台继续运行并驻留系统托盘，任务栏通知区域会显示 Hermes 图标；如需退出，请右键托盘图标选择“退出 Hermes”。'
+    },
     credentials: {
       pasteKey: '粘贴密钥',
       pasteLabelKey: label => `粘贴 ${label} 密钥`,

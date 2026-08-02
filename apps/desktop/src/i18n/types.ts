@@ -480,6 +480,10 @@ export interface Translations {
       takenBy: string
       invalidShortcut: string
     }
+    tray: {
+      closeToTrayTitle: string
+      closeToTrayDesc: string
+    }
     credentials: {
       pasteKey: string
       pasteLabelKey: (label: string) => string

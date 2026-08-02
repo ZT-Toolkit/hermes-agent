@@ -81,6 +81,12 @@ contextBridge.exposeInMainWorld('hermesDesktop', {
       return () => ipcRenderer.removeListener('hermes:quick-entry:shown', listener)
     }
   },
+  // Close-to-tray residency: the main process owns the window lifecycle and
+  // the tray icon, so the renderer only reads/writes the persisted preference.
+  tray: {
+    getSettings: () => ipcRenderer.invoke('hermes:tray:settings:get'),
+    setSettings: patch => ipcRenderer.invoke('hermes:tray:settings:set', patch)
+  },
   getBootProgress: () => ipcRenderer.invoke('hermes:boot-progress:get'),
   getConnectionConfig: profile => ipcRenderer.invoke('hermes:connection-config:get', profile),
   saveConnectionConfig: payload => ipcRenderer.invoke('hermes:connection-config:save', payload),

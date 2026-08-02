@@ -659,6 +659,11 @@ export const zhHant = defineLocale({
       takenBy: '此快速鍵已被其他應用程式占用，請換一個。',
       invalidShortcut: '不是有效的快速鍵。請至少包含一個修飾鍵。'
     },
+    tray: {
+      closeToTrayTitle: '關閉時最小化到系統匣',
+      closeToTrayDesc:
+        '點擊視窗右上角的關閉按鈕時不結束 Hermes，而是在背景繼續執行並常駐系統匣，通知區域會顯示 Hermes 圖示；如需結束，請在系統匣圖示上按右鍵選擇「結束 Hermes」。'
+    },
     credentials: {
       pasteKey: '貼上金鑰',
       pasteLabelKey: label => `貼上 ${label} 金鑰`,
