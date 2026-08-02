@@ -579,6 +579,11 @@ export const en: Translations = {
       takenBy: 'Another app already uses this shortcut — pick a different one.',
       invalidShortcut: 'Not a valid shortcut. Include at least one modifier key.'
     },
+    tray: {
+      closeToTrayTitle: 'Close to tray',
+      closeToTrayDesc:
+        'Keep Hermes running in the background with an icon in the notification area when you close the window. Quit from the tray icon menu.'
+    },
     credentials: {
       pasteKey: 'Paste key',
       pasteLabelKey: label => `Paste ${label} key`,

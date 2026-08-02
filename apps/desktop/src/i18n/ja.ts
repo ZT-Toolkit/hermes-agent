@@ -673,6 +673,11 @@ export const ja = defineLocale({
       takenBy: 'このショートカットは他のアプリが使用しています。別のものを選んでください。',
       invalidShortcut: '有効なショートカットではありません。修飾キーを 1 つ以上含めてください。'
     },
+    tray: {
+      closeToTrayTitle: '閉じるとトレイに格納',
+      closeToTrayDesc:
+        'ウィンドウの閉じるボタンを押しても Hermes は終了せず、バックグラウンドで実行を続け、通知領域にアイコンを表示します。終了するにはトレイアイコンを右クリックしてメニューから選択します。'
+    },
     credentials: {
       pasteKey: 'キーを貼り付け',
       pasteLabelKey: label => `${label} キーを貼り付け`,

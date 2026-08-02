@@ -637,6 +637,11 @@ export const ar = defineLocale({
       takenBy: 'يستخدم تطبيق آخر هذا الاختصار — اختر اختصارا مختلفا.',
       invalidShortcut: 'ليس اختصارا صالحا. أضف مفتاح تعديل واحدا على الأقل.'
     },
+    tray: {
+      closeToTrayTitle: 'الإغلاق إلى علبة النظام',
+      closeToTrayDesc:
+        'أبقِ Hermes يعمل في الخلفية مع أيقونة في منطقة الإعلام عند إغلاق النافذة. للخروج، انقر بزر الماوس الأيمن على أيقونة العلبة واختر الخروج.'
+    },
     credentials: {
       pasteKey: 'لصق المفتاح',
       pasteLabelKey: label => `لصق مفتاح ${label}`,

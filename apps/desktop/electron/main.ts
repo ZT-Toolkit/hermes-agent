@@ -27,7 +27,8 @@ import {
   screen,
   session,
   shell,
-  systemPreferences
+  systemPreferences,
+  Tray
 } from 'electron'
 import nodePty from 'node-pty'
 
@@ -187,6 +188,7 @@ import {
 } from './ssh-connection'
 import { createStreamThrottle } from './stream-throttle'
 import { nativeOverlayWidth as computeNativeOverlayWidth, macTitleBarOverlayHeight } from './titlebar-overlay-width'
+import { sanitizeTraySettings, shouldHideWindowOnClose } from './tray-settings'
 import { resolveBehindCount, shouldCountCommits } from './update-count'
 import { waitForUpdateClearance } from './update-gate'
 import { readLiveUpdateMarker, updateHandoffConflict, writeUpdateMarker } from './update-marker'
@@ -2608,6 +2610,15 @@ let updateInFlight = false
 // set, window-all-closed calls app.quit() on every platform so the process
 // actually dies and the hand-off script can proceed immediately.
 let isQuittingForHandoff = false
+
+// Close-to-tray residency: when enabled, the main window's close button hides
+// to the system tray instead of quitting, and a tray icon in the notification
+// area offers Show / Quit. `isQuitting` is the COMMITTED-quit latch — set only
+// after before-quit's guards pass — so the close handler lets a real quit
+// destroy the window while still hiding on a plain X click.
+let isQuitting = false
+let closeToTrayEnabled = false
+let trayIcon: Tray | null = null
 
 // Quit-guard latches: one while the confirmation is on screen (a second
 // Cmd-Q must not stack dialogs), one after the user has said "quit anyway"
@@ -9332,13 +9343,34 @@ function createWindow() {
   mainWindow.on('hide', () => sendWindowStateChanged())
   mainWindow.on('show', () => sendWindowStateChanged())
 
-  // Reopen where the user left off. resized/moved settle once per drag; close is
-  // the cross-platform backstop, flushed synchronously before the window is gone.
+  // Close-to-tray: the X button (and Alt+F4 / taskbar Close) hides the main
+  // window instead of destroying it so the backend keeps running in the
+  // background. A committed quit (before-quit guards passed) and every
+  // update/swap/uninstall hand-off still close for real — see
+  // shouldHideWindowOnClose. Geometry is flushed FIRST either way so a hidden
+  // window still persisted its last bounds.
+  mainWindow.on('close', event => {
+    schedulePersistWindowState.flush()
+
+    if (
+      shouldHideWindowOnClose({
+        closeToTray: closeToTrayEnabled,
+        platform: process.platform,
+        quitting: isQuitting,
+        quittingForHandoff: isQuittingForHandoff
+      })
+    ) {
+      event.preventDefault()
+      mainWindow.hide()
+    }
+  })
+
+  // Reopen where the user left off. resized/moved settle once per drag; close
+  // is handled above (flush + optional hide-to-tray).
   mainWindow.on('resized', schedulePersistWindowState)
   mainWindow.on('moved', schedulePersistWindowState)
   mainWindow.on('maximize', schedulePersistWindowState)
   mainWindow.on('unmaximize', schedulePersistWindowState)
-  mainWindow.on('close', () => schedulePersistWindowState.flush())
 
   // the closed wrapper remains truthy, so clear only the window this callback owns.
   const createdMainWindow = mainWindow
@@ -10656,6 +10688,92 @@ ipcMain.on('hermes:keep-awake', (_event, on) => {
   }
 })
 
+// Close-to-tray: device-local preference persisted in userData so a cold
+// launch restores it without the renderer ever visiting Settings. Main is
+// authoritative — it owns the window lifecycle AND the tray icon — so the
+// write handler applies the change live and reports the resulting state. See
+// electron/tray-settings.ts + store/tray.
+const TRAY_SETTINGS_PATH = path.join(app.getPath('userData'), 'tray.json')
+
+function readTraySettings() {
+  try {
+    return sanitizeTraySettings(JSON.parse(fs.readFileSync(TRAY_SETTINGS_PATH, 'utf8')))
+  } catch {
+    return sanitizeTraySettings(undefined)
+  }
+}
+
+function writeTraySettings(settings) {
+  closeToTrayEnabled = settings.closeToTray
+  syncTrayIcon(settings.closeToTray)
+
+  try {
+    fs.mkdirSync(path.dirname(TRAY_SETTINGS_PATH), { recursive: true })
+    fs.writeFileSync(TRAY_SETTINGS_PATH, JSON.stringify(settings, null, 2), 'utf8')
+  } catch (error) {
+    rememberLog(`[tray] write failed: ${error.message}`)
+  }
+}
+
+ipcMain.handle('hermes:tray:settings:get', async () => {
+  return readTraySettings()
+})
+
+ipcMain.handle('hermes:tray:settings:set', async (_event, patch) => {
+  const current = readTraySettings()
+
+  const next = sanitizeTraySettings({
+    ...current,
+    closeToTray: patch && typeof patch === 'object' && typeof patch.closeToTray === 'boolean'
+      ? patch.closeToTray
+      : current.closeToTray
+  })
+
+  writeTraySettings(next)
+
+  return next
+})
+
+// The tray icon exists exactly while close-to-tray is on: it is the way back
+// into a hidden window and the way out of the app. The icon must be kept in a
+// live reference (Electron GC's a tray whose only owner is a local).
+function syncTrayIcon(enabled) {
+  if (enabled && !trayIcon) {
+    const iconPath = getAppIconPath()
+
+    if (!iconPath) {
+      rememberLog('[tray] no app icon found; tray unavailable')
+
+      return
+    }
+
+    trayIcon = new Tray(iconPath)
+    trayIcon.setToolTip('Hermes')
+    trayIcon.setContextMenu(
+      Menu.buildFromTemplate([
+        { label: 'Show Hermes', click: () => showMainWindowFromTray() },
+        { type: 'separator' },
+        { label: 'Quit Hermes', click: () => app.quit() }
+      ])
+    )
+    // Windows convention: left-click restores the window (the context menu
+    // owns the right-click). macOS menu bar apps usually open on left-click
+    // too; Linux depends on the tray host.
+    trayIcon.on('click', () => showMainWindowFromTray())
+  } else if (!enabled && trayIcon) {
+    trayIcon.destroy()
+    trayIcon = null
+  }
+}
+
+function showMainWindowFromTray() {
+  ensureMainWindow(mainWindow, {
+    isReady: app.isReady(),
+    createWindow,
+    focusWindow
+  })
+}
+
 // Quick Entry: the renderer reads the live registration state on settings mount
 // and writes the preference back. Main is authoritative — it owns the OS
 // accelerator — so both handlers return the state that ACTUALLY resulted,
@@ -11828,6 +11946,9 @@ app.whenReady().then(() => {
   // it without the renderer visiting Settings. A failed registration is logged
   // here and surfaced in Settings via the IPC state (never silent).
   applyQuickEntrySettings(readQuickEntrySettings())
+  // Close-to-tray — restore the persisted preference and its tray icon on a
+  // cold launch, without the renderer ever visiting Settings.
+  writeTraySettings(readTraySettings())
 
   if (IS_MAC) {
     const reposition = () => wakeIndicatorController.reposition()
@@ -11935,6 +12056,10 @@ app.on('before-quit', event => {
     return
   }
 
+  // From here the quit is committed: the main window's close handler must let
+  // the window actually close (no hide-to-tray) so the process can exit.
+  isQuitting = true
+
   if ((sshConnections.size > 0 || sshBootstrapCoordinator.promises().length > 0) && !sshQuitTeardownDone) {
     event.preventDefault()
     sshBootstrapCoordinator.cancelAll()
@@ -11968,6 +12093,13 @@ app.on('before-quit', event => {
   // pet can't keep the process alive or float over a quit app.
   closePetOverlay()
   wakeIndicatorController.close()
+
+  // Same for the tray icon — a destroyed process must not leave a ghost in the
+  // notification area.
+  if (trayIcon) {
+    trayIcon.destroy()
+    trayIcon = null
+  }
 
   // Same for the Quick Entry composer — and release its global accelerator so a
   // quitting Hermes never keeps another app's chord hostage.

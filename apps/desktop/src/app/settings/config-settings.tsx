@@ -34,6 +34,7 @@ import { ProviderConfigPanel } from './memory/provider-config-panel'
 import { ModelSettings, ModelSettingsSkeleton } from './model-settings'
 import { EmptyState, ListRow, SettingsContent, SettingsSkeleton, ToggleRow } from './primitives'
 import { QuickEntrySettings } from './quick-entry-settings'
+import { TraySettings } from './tray-settings'
 
 // On the Voice page, only surface the sub-fields of the *selected* TTS/STT
 // provider — otherwise every provider's options render at once (the "totally
@@ -303,8 +304,9 @@ export function ConfigSettings({
         </div>
       )}
       {/* Device-local desktop prefs (not config.yaml) — they live here since
-          keeping the machine awake and the global Quick Entry chord are both
-          power-user, this-computer-only knobs. */}
+          keeping the machine awake, the global Quick Entry chord, and the
+          close-to-tray behavior are all power-user, this-computer-only
+          knobs. */}
       {activeSectionId === 'advanced' && (
         <>
           <ToggleRow
@@ -314,6 +316,7 @@ export function ConfigSettings({
             onChange={setKeepAwake}
           />
           <QuickEntrySettings />
+          <TraySettings />
         </>
       )}
       {/* Device-local attach/preview byte cap (main-process IPC guard). Chat is

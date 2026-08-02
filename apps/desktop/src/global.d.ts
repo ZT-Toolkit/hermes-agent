@@ -8,6 +8,7 @@ import type {
   PetOverlayStatePayload
 } from './store/pet-overlay'
 import type { QuickEntryStatePush, QuickEntryStatus, QuickEntrySubmitPayload } from './store/quick-entry'
+import type { TraySettings } from './store/tray'
 
 export {}
 
@@ -89,6 +90,13 @@ declare global {
         // Quick window subscribes to "you were just summoned" so it can reset
         // its draft and re-focus the input on every open.
         onShown: (callback: () => void) => () => void
+      }
+      // Close-to-tray residency: main owns the window lifecycle + the tray
+      // icon, so the renderer only reads/writes the persisted preference and
+      // adopts the authoritative reply.
+      tray: {
+        getSettings: () => Promise<TraySettings>
+        setSettings: (patch: Partial<TraySettings>) => Promise<TraySettings>
       }
       getBootProgress: () => Promise<DesktopBootProgress>
       getConnectionConfig: (profile?: null | string) => Promise<DesktopConnectionConfig>
